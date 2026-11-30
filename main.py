@@ -20,14 +20,19 @@ OUTPUT_PATH = os.environ.get("ENTRY_OUTPUT", "/output/entry.txt")
 
 
 def check_gate(text):
-    """Return (ok, reason) for the competition gate."""
+    """Return (ok, reason) for the competition gate.
+
+    The gate is: UTF-8 text, 1-199 characters, not only whitespace,
+    exactly one line. A carriage return is a line break too, so reject
+    ``\\r`` as well as ``\\n`` — the old check only looked for ``\\n``.
+    """
     if not isinstance(text, str):
         return False, "entry is not text"
     if not (1 <= len(text) <= 199):
         return False, f"entry is {len(text)} characters, must be 1-199"
     if not text.strip():
         return False, "entry is only whitespace"
-    if "\n" in text.strip():
+    if "\n" in text or "\r" in text:
         return False, "entry must be a single line"
     text.encode("utf-8")  # raises if not encodable
     return True, "gate passed"
@@ -37,6 +42,12 @@ def main():
     ok, reason = check_gate(ENTRY)
     if not ok:
         print(f"gate FAILED: {reason}", file=sys.stderr)
+        return 1
+    if ENTRY != ENTRY.strip():
+        # Leading/trailing whitespace would silently eat gate characters
+        # and look wrong when the entry is displayed.
+        print("gate FAILED: entry has leading/trailing whitespace",
+              file=sys.stderr)
         return 1
     out_dir = os.path.dirname(OUTPUT_PATH)
     if out_dir:
